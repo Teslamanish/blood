@@ -1,4 +1,7 @@
 import "dotenv/config";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -22,8 +25,17 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env
   process.exit(1);
 }
 
+const mongoUri = process.env.MONGODB_URI || (
+  process.env.NODE_ENV === "production" ? "" : "mongodb://127.0.0.1:27017/lifelink"
+);
+if (!mongoUri) {
+  console.error("Set MONGODB_URI before starting the API in production.");
+  process.exit(1);
+}
+
 const app = express();
 let supportsTransactions = false;
+const distPath = fileURLToPath(new URL("../dist/", import.meta.url));
 app.disable("x-powered-by");
 app.use(helmet());
 const allowedClientOrigins = new Set(
@@ -57,6 +69,15 @@ app.use("/api/donations", donationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/account-reports", accountReportRoutes);
 app.use("/api/recognition", recognitionRoutes);
+if (existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get("*", (req, res, next) => {
+    if (req.path === "/api" || req.path.startsWith("/api/")) return next();
+    res.sendFile(path.join(distPath, "index.html"), (error) => {
+      if (error) next(error);
+    });
+  });
+}
 app.use((err, _req, res, _next) => {
   if (err?.code === 11000) return res.status(409).json({ error: "A record with these details already exists." });
   if (err?.name === "CastError") return res.status(400).json({ error: "Invalid record identifier." });
@@ -67,7 +88,7 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT || 5000);
-mongoose.connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/lifelink")
+mongoose.connect(mongoUri)
   .then(async () => {
     const topology = await mongoose.connection.db.admin().command({ hello: 1 });
     supportsTransactions = Boolean(topology.setName || topology.msg === "isdbgrid");

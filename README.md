@@ -39,7 +39,9 @@ Seed data is for local development only. Change or remove these accounts before 
 | Variable | Purpose |
 | --- | --- |
 | `PORT` | Express API port (default `5000`) |
+| `NODE_ENV` | Set to `production` for deployment |
 | `CLIENT_ORIGIN` | Comma-separated allowed frontend origins |
+| `VITE_API_URL` | Optional API base URL for a separately hosted frontend; leave unset when frontend and API share an origin |
 | `MONGODB_URI` | MongoDB connection string |
 | `JWT_SECRET` | Secret used to sign access tokens; use a high-entropy value |
 | `JWT_EXPIRES_IN` | Token lifetime (default `7d`) |
@@ -107,13 +109,18 @@ Authenticated routes accept `Authorization: Bearer <token>`. Public request deta
 
 ## Production
 
-The repository includes `render.yaml` for the Express API and `vercel.json` for a Vercel frontend deployment.
+The repository includes `render.yaml` for a complete Render deployment and `vercel.json` for an optional Vercel frontend deployment.
 
-1. Deploy the API to Render using `render.yaml`.
-2. Create a MongoDB Atlas database and set `MONGODB_URI` in the Render service.
-3. Set `CLIENT_ORIGIN` to the deployed Vercel domain, including its protocol.
-4. Set `VITE_API_URL` to the public Render API URL when building the Vercel project.
-5. Deploy the frontend with `npm run build`; Vercel serves the generated SPA from `dist/` and the rewrite sends routes to `index.html`.
+### Render
+
+1. Connect the repository to Render and deploy the blueprint in `render.yaml`. It builds the frontend with `npm ci --include=dev && npm run build`, then starts the Express server with `npm start`. Express serves the built frontend and API from the same web service.
+2. Create a MongoDB Atlas database and set `MONGODB_URI` in the Render service. Configure Atlas network access to allow connections from Render.
+3. `render.yaml` generates a unique `JWT_SECRET`; keep it private and do not replace it with the example value. Render supplies `PORT` automatically.
+4. No `CLIENT_ORIGIN` is needed for the same-origin Render deployment. If hosting the frontend separately, set `CLIENT_ORIGIN` to its exact HTTPS origin in the Render service.
+
+### Optional Vercel frontend
+
+Set `VITE_API_URL` to the public Render service URL when building the Vercel project, and set `CLIENT_ORIGIN` on Render to the deployed Vercel origin, including `https://`. Vercel serves the generated SPA from `dist/`, and `vercel.json` rewrites frontend routes to `index.html`.
 
 Set optional SMTP and WhatsApp variables only after valid production credentials are available. Use HTTPS, a managed secret store, a production MongoDB deployment, and change or remove seeded demo credentials before public use.
 
